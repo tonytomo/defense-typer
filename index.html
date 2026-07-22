@@ -95,6 +95,10 @@
         <!-- Bottom Corner: Combo -->
         <div class="absolute bottom-12 left-12 pointer-events-none origin-bottom-left transition-transform duration-150 z-10 flex flex-col items-center"
             id="comboContainer" style="transform: scale(0.5) rotate(0deg); opacity: 0;">
+            <div id="activeTargetText"
+                class="text-2xl font-bold text-white text-stroke drop-shadow-[2px_2px_0_rgba(0,0,0,1)] mb-4 bg-black/50 px-4 py-1 rounded-full hidden">
+                <span class="text-[#E55B66]">T</span>ARGET
+            </div>
             <div class="text-3xl font-black text-white text-stroke italic translate-y-4 z-20">COMBO!</div>
             <div
                 class="text-8xl font-black text-[#F4C244] text-stroke-thick italic relative z-10 drop-shadow-[6px_6px_0_rgba(0,0,0,1)]">
@@ -104,6 +108,20 @@
                 class="text-xl font-bold text-[#41EAD4] text-stroke drop-shadow-[2px_2px_0_rgba(0,0,0,1)] -translate-y-2">
                 <span id="comboVal">0</span> Hits
             </div>
+        </div>
+
+        <!-- Bottom Right: Active Power-ups -->
+        <div class="absolute bottom-12 right-12 flex flex-col items-end gap-2 pointer-events-none z-10"
+            id="activePowerupsContainer">
+            <div id="puFreeze"
+                class="hidden bg-[#41EAD4]/20 border-2 border-[#41EAD4] rounded-lg px-4 py-1 text-[#41EAD4] font-bold text-sm shadow-[2px_2px_0_#41EAD4] backdrop-blur-sm transition-opacity duration-300">
+                FREEZE <span id="puFreezeTime">0.0</span>s</div>
+            <div id="puSlow"
+                class="hidden bg-[#4E78F5]/20 border-2 border-[#4E78F5] rounded-lg px-4 py-1 text-[#4E78F5] font-bold text-sm shadow-[2px_2px_0_#4E78F5] backdrop-blur-sm transition-opacity duration-300">
+                SLOW <span id="puSlowTime">0.0</span>s</div>
+            <div id="puGold"
+                class="hidden bg-[#F4C244]/20 border-2 border-[#F4C244] rounded-lg px-4 py-1 text-[#F4C244] font-bold text-sm shadow-[2px_2px_0_#F4C244] backdrop-blur-sm transition-opacity duration-300">
+                GOLD RUSH <span id="puGoldTime">0.0</span>s</div>
         </div>
 
         <!-- Game Over Screen -->
@@ -250,7 +268,9 @@
                 color: type.color,
                 effect: type.effect,
                 isPowerup: true,
-                offsetStart: Math.random() * Math.PI * 2
+                offsetStart: Math.random() * Math.PI * 2,
+                life: 5000,
+                maxLife: 5000
             });
         }
 
@@ -312,6 +332,20 @@
                 else if (diffParams.dangerLevel === 'HIGH') vignette.style.boxShadow = 'inset 0 0 250px rgba(229, 91, 102, 0.6)';
                 else if (diffParams.dangerLevel === 'CRITICAL') vignette.style.boxShadow = 'inset 0 0 300px rgba(229, 91, 102, 0.8)';
                 else if (diffParams.dangerLevel === 'EXTREME') vignette.style.boxShadow = 'inset 0 0 350px rgba(207, 107, 250, 0.8)';
+            }
+
+            const activeTargetText = document.getElementById('activeTargetText');
+            if (activeTargetText) {
+                if (activeTarget && combo > 0) {
+                    activeTargetText.classList.remove('hidden');
+                    let word = activeTarget.word.toUpperCase();
+                    let typed = activeTarget.typed.toUpperCase();
+                    let remaining = word.substring(typed.length);
+                    let color = activeTarget.isPowerup ? activeTarget.color : '#E55B66';
+                    activeTargetText.innerHTML = `<span style="color: ${color}">${typed}</span>${remaining}`;
+                } else {
+                    activeTargetText.classList.add('hidden');
+                }
             }
 
             if (gameOver) {
@@ -587,13 +621,46 @@
                 frameCount++;
             }
 
-            if (freezeTimer > 0) freezeTimer -= dt;
-            if (slowTimer > 0) slowTimer -= dt;
+            if (freezeTimer > 0) {
+                freezeTimer -= dt;
+                document.getElementById('puFreeze').classList.remove('hidden');
+                document.getElementById('puFreezeTime').textContent = (freezeTimer / 1000).toFixed(1);
+            } else {
+                document.getElementById('puFreeze').classList.add('hidden');
+            }
+
+            if (slowTimer > 0) {
+                slowTimer -= dt;
+                document.getElementById('puSlow').classList.remove('hidden');
+                document.getElementById('puSlowTime').textContent = (slowTimer / 1000).toFixed(1);
+            } else {
+                document.getElementById('puSlow').classList.add('hidden');
+            }
+
             if (goldRushTimer > 0) {
                 goldRushTimer -= dt;
+                document.getElementById('puGold').classList.remove('hidden');
+                document.getElementById('puGoldTime').textContent = (goldRushTimer / 1000).toFixed(1);
                 if (goldRushTimer <= 0) {
                     multiplier = 1 + Math.floor(combo / 10);
                     updateHUD();
+                }
+            } else {
+                document.getElementById('puGold').classList.add('hidden');
+            }
+
+            for (let i = powerups.length - 1; i >= 0; i--) {
+                let p = powerups[i];
+                p.life -= dt;
+                if (p.life <= 0) {
+                    if (activeTarget === p) {
+                        activeTarget = null;
+                        combo = 0;
+                        multiplier = goldRushTimer > 0 ? 25 : 1;
+                        updateHUD();
+                        animateCombo();
+                    }
+                    powerups.splice(i, 1);
                 }
             }
 
@@ -789,6 +856,8 @@
             // Powerups
             powerups.forEach(p => {
                 let isActive = (p === activeTarget);
+                let opacity = Math.min(1, p.life / 1000);
+                ctx.globalAlpha = opacity;
 
                 let scaleY = 1 + Math.sin(performance.now() / 150 + p.offsetStart) * 0.15;
 
@@ -853,6 +922,8 @@
 
                 ctx.fillStyle = '#000';
                 ctx.fillText(p.word.toUpperCase().substring(p.typed.length), startX + typedWidth, labelY);
+
+                ctx.globalAlpha = 1;
             });
 
             ctx.restore();
