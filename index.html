@@ -1,0 +1,597 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Typing Tower Defense</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body,
+        html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #050508;
+        }
+
+        canvas {
+            display: block;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="w-full h-full text-white font-sans overflow-hidden relative select-none">
+        <canvas id="gameCanvas" class="block"></canvas>
+
+        <div id="hud" class="absolute top-0 left-0 w-full p-6 flex justify-between items-start pointer-events-none">
+            <div class="space-y-1">
+                <div class="text-[10px] uppercase tracking-[0.2em] text-cyan-400 font-bold">Defensive Integrity</div>
+                <div
+                    class="w-64 h-3 bg-gray-900 border border-white/10 rounded-full overflow-hidden shadow-[0_0_15px_rgba(34,211,238,0.2)]">
+                    <div id="hpBar"
+                        class="h-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-all duration-300"
+                        style="width: 100%"></div>
+                </div>
+                <div class="flex justify-between text-[11px] font-mono text-cyan-200/60">
+                    <span>SECTOR_01</span>
+                    <span id="hpText">100/100</span>
+                </div>
+            </div>
+            <div class="text-right space-y-4">
+                <div class="bg-white/5 border border-white/10 backdrop-blur-md px-6 py-4 rounded-xl shadow-2xl">
+                    <div class="flex justify-between items-end mb-1 gap-4">
+                        <div class="text-[10px] uppercase tracking-[0.2em] text-magenta-400 font-bold">Data Stream
+                            Scored</div>
+                        <div class="text-[10px] uppercase tracking-[0.2em] text-cyan-400 font-bold">Peak: <span
+                                id="highScoreLabel">000000</span></div>
+                    </div>
+                    <div id="scoreLabel" class="text-4xl font-mono font-black tracking-tighter text-white">000000</div>
+                </div>
+                <div class="flex flex-col items-end gap-1 opacity-80">
+                    <div class="text-[11px] font-mono"><span class="text-cyan-400">WPM:</span> <span
+                            id="wpmVal">0</span></div>
+                    <div class="text-[11px] font-mono"><span class="text-yellow-400">WAVE:</span> <span
+                            id="waveVal">1</span></div>
+                    <div class="text-[11px] font-mono"><span class="text-green-400">COMBO:</span> <span
+                            id="comboVal">0</span> <span class="text-white/50">(x<span
+                                id="multiplierVal">1</span>)</span></div>
+                    <div class="text-[11px] font-mono"><span class="text-red-400">DANGER:</span> <span id="dangerVal"
+                            class="text-green-400">LOW</span></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="gameOver"
+            class="absolute inset-0 bg-[#050508]/90 backdrop-blur-xl flex flex-col items-center justify-center text-center hidden z-50">
+            <div class="mb-8">
+                <h1 class="text-7xl font-black italic tracking-tighter text-white mb-2">TERMINATED</h1>
+                <div class="h-1 w-32 bg-cyan-500 mx-auto"></div>
+            </div>
+            <div class="space-y-2 mb-10">
+                <p class="text-cyan-400 font-mono">FINAL SCORE: <span id="finalScore">0</span></p>
+                <p id="newRecordText" class="text-magenta-400 font-mono font-bold hidden animate-pulse">NEW RECORD
+                    ESTABLISHED!</p>
+                <p class="text-white/40 text-sm">The system has been compromised.</p>
+            </div>
+            <button id="restartBtn"
+                class="bg-white text-black px-8 py-3 rounded-full font-bold uppercase tracking-widest hover:bg-cyan-400 transition-colors shadow-lg shadow-white/10 pointer-events-auto cursor-pointer">Restart
+                Uplink</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const hpBar = document.getElementById('hpBar');
+        const hpText = document.getElementById('hpText');
+        const scoreLabel = document.getElementById('scoreLabel');
+        const wpmVal = document.getElementById('wpmVal');
+        const waveVal = document.getElementById('waveVal');
+        const comboVal = document.getElementById('comboVal');
+        const multiplierVal = document.getElementById('multiplierVal');
+        const dangerVal = document.getElementById('dangerVal');
+        const highScoreLabel = document.getElementById('highScoreLabel');
+        const newRecordText = document.getElementById('newRecordText');
+        const gameOverUI = document.getElementById('gameOver');
+        const finalScoreLabel = document.getElementById('finalScore');
+        const restartBtn = document.getElementById('restartBtn');
+
+        let size = Math.min(window.innerWidth, window.innerHeight);
+        let w = canvas.width = size;
+        let h = canvas.height = size;
+
+        window.addEventListener('resize', () => {
+            size = Math.min(window.innerWidth, window.innerHeight);
+            w = canvas.width = size;
+            h = canvas.height = size;
+        });
+
+        const EASY_WORDS = ['the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'any', 'can', 'her', 'was', 'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'man', 'new', 'now', 'old', 'see', 'two', 'way', 'who', 'boy', 'did', 'its', 'let', 'put', 'say', 'she', 'too', 'use', 'cat', 'dog', 'run', 'sun'];
+        const MEDIUM_WORDS = ['about', 'their', 'which', 'would', 'these', 'other', 'words', 'could', 'write', 'first', 'water', 'after', 'where', 'right', 'think', 'three', 'years', 'place', 'sound', 'great', 'again', 'still', 'every', 'small', 'found', 'those', 'never', 'under', 'might', 'while', 'house', 'world', 'below', 'asked', 'going', 'large', 'until', 'along', 'shall', 'being', 'often', 'earth'];
+        const HARD_WORDS = ['different', 'important', 'something', 'sometimes', 'necessary', 'beautiful', 'excellent', 'fantastic', 'wonderful', 'knowledge', 'character', 'community', 'education', 'equipment', 'experience', 'government', 'information', 'management', 'organization', 'population', 'technology', 'university', 'understand', 'everything', 'themselves', 'particular', 'individual', 'development', 'department', 'difference', 'difficulty', 'impossible', 'successful', 'television', 'connection', 'dictionary'];
+
+        function generateChecksum(scoreStr) {
+            let hash = 0;
+            for (let i = 0; i < scoreStr.length; i++) {
+                let char = scoreStr.charCodeAt(i);
+                hash = ((hash << 5) - hash) + char;
+                hash = hash & hash;
+            }
+            return hash.toString();
+        }
+
+        function saveHighScore(score) {
+            let scoreStr = score.toString();
+            let checksum = generateChecksum(scoreStr);
+            let payload = btoa(scoreStr + "|" + checksum);
+            localStorage.setItem("ttd_peak_data", payload);
+        }
+
+        function loadHighScore() {
+            try {
+                let payload = localStorage.getItem("ttd_peak_data");
+                if (!payload) return 0;
+                let decoded = atob(payload);
+                let parts = decoded.split("|");
+                if (parts.length === 2) {
+                    let scoreStr = parts[0];
+                    let checksum = parts[1];
+                    if (generateChecksum(scoreStr) === checksum) {
+                        return parseInt(scoreStr, 10);
+                    }
+                }
+            } catch (e) { }
+            return 0;
+        }
+
+        let highScore = loadHighScore();
+        if (highScoreLabel) highScoreLabel.textContent = highScore.toString().padStart(6, '0');
+
+        let lastTime = performance.now();
+        let elapsedTime = 0;
+        let hp = 100;
+        let score = 0;
+        let gameOver = false;
+        let wordsTypedCount = 0;
+        let shakeTime = 0;
+        let spawnTimer = 0;
+        let combo = 0;
+        let multiplier = 1;
+
+        let enemies = [];
+        let particles = [];
+        let lasers = [];
+        let activeTarget = null;
+
+        function restart() {
+            hp = 100;
+            score = 0;
+            gameOver = false;
+            elapsedTime = 0;
+            wordsTypedCount = 0;
+            shakeTime = 0;
+            spawnTimer = 0;
+            combo = 0;
+            multiplier = 1;
+            enemies = [];
+            particles = [];
+            lasers = [];
+            activeTarget = null;
+            lastTime = performance.now();
+            gameOverUI.classList.add('hidden');
+            newRecordText.classList.add('hidden');
+            updateHUD();
+        }
+
+        restartBtn.addEventListener('click', restart);
+
+        function updateHUD() {
+            hpBar.style.width = hp + '%';
+            hpText.textContent = hp + '/100';
+            scoreLabel.textContent = score.toString().padStart(6, '0');
+
+            let elapsedMinutes = elapsedTime / 60000;
+            let currentWpm = elapsedMinutes > 0 ? Math.round(wordsTypedCount / elapsedMinutes) : 0;
+            wpmVal.textContent = currentWpm;
+
+            waveVal.textContent = Math.floor(wordsTypedCount / 15) + 1;
+
+            if (comboVal) comboVal.textContent = combo;
+            if (multiplierVal) multiplierVal.textContent = multiplier;
+
+            if (dangerVal) {
+                let diffParams = getDifficultyParams(wordsTypedCount);
+                dangerVal.textContent = diffParams.dangerLevel;
+                dangerVal.className = diffParams.dangerColor;
+            }
+
+            if (gameOver) {
+                finalScoreLabel.textContent = score;
+                if (score > highScore) {
+                    highScore = score;
+                    saveHighScore(highScore);
+                    if (highScoreLabel) highScoreLabel.textContent = highScore.toString().padStart(6, '0');
+                    newRecordText.classList.remove('hidden');
+                }
+                gameOverUI.classList.remove('hidden');
+            }
+        }
+
+        function getDifficultyParams(count) {
+            let params = {
+                spawnInterval: 2500,
+                speedBase: 0.3,
+                speedVariance: 0.2,
+                probMedium: 0,
+                probHard: 0,
+                dangerLevel: 'LOW',
+                dangerColor: 'text-green-400'
+            };
+
+            if (count < 10) {
+                params.dangerLevel = 'LOW';
+                params.dangerColor = 'text-green-400';
+            } else if (count < 30) {
+                params.spawnInterval = 2500 - ((count - 10) * 50);
+                params.dangerLevel = 'ELEVATED';
+                params.dangerColor = 'text-green-300';
+            } else if (count < 60) {
+                params.spawnInterval = 1500;
+                params.speedBase = 0.3 + ((count - 30) * 0.015);
+                params.probMedium = 0.4;
+                params.dangerLevel = 'MEDIUM';
+                params.dangerColor = 'text-yellow-400';
+            } else if (count < 100) {
+                params.spawnInterval = 1500 - ((count - 60) * 15);
+                params.speedBase = 0.75;
+                params.probMedium = 0.4;
+                params.probHard = 0.2;
+                params.dangerLevel = 'HIGH';
+                params.dangerColor = 'text-orange-400 font-bold';
+            } else if (count < 150) {
+                params.spawnInterval = 900;
+                params.speedBase = 0.75 + ((count - 100) * 0.01);
+                params.probMedium = 0.3;
+                params.probHard = 0.5;
+                params.dangerLevel = 'CRITICAL';
+                params.dangerColor = 'text-red-500 font-bold tracking-widest';
+            } else {
+                let extra = count - 150;
+                params.spawnInterval = Math.max(500, 900 - (extra * 5));
+                params.speedBase = Math.min(2.5, 1.25 + (extra * 0.005));
+                params.probMedium = 0.2;
+                params.probHard = 0.8;
+                params.dangerLevel = 'EXTREME';
+                params.dangerColor = 'text-fuchsia-500 font-black tracking-widest animate-pulse';
+            }
+
+            return params;
+        }
+
+        function spawnEnemy() {
+            let diffParams = getDifficultyParams(wordsTypedCount);
+
+            let wordList = EASY_WORDS;
+            let rand = Math.random();
+            let isEasy = true;
+            if (rand < diffParams.probHard) {
+                wordList = HARD_WORDS;
+                isEasy = false;
+            } else if (rand < diffParams.probHard + diffParams.probMedium) {
+                wordList = MEDIUM_WORDS;
+                isEasy = false;
+            }
+
+            let speed = isEasy ? (diffParams.speedBase + Math.random() * diffParams.speedVariance) : (0.3 + Math.random() * 0.2);
+
+            let word = wordList[Math.floor(Math.random() * wordList.length)];
+            let angle = Math.random() * Math.PI * 2;
+            let radius = size / 2 + 50;
+            let x = w / 2 + Math.cos(angle) * radius;
+            let y = h / 2 + Math.sin(angle) * radius;
+
+            let dx = w / 2 - x;
+            let dy = h / 2 - y;
+            let dist = Math.hypot(dx, dy);
+            let vx = (dx / dist) * speed;
+            let vy = (dy / dist) * speed;
+
+            enemies.push({ x, y, vx, vy, word, typed: '' });
+        }
+
+        function fireLaser(tx, ty) {
+            lasers.push({ startX: w / 2, startY: h / 2, endX: tx, endY: ty, life: 100, maxLife: 100 });
+        }
+
+        function createParticles(px, py, color) {
+            for (let i = 0; i < 20; i++) {
+                let angle = Math.random() * Math.PI * 2;
+                let speed = Math.random() * 4 + 1;
+                particles.push({
+                    x: px, y: py,
+                    vx: Math.cos(angle) * speed,
+                    vy: Math.sin(angle) * speed,
+                    life: 300 + Math.random() * 400,
+                    maxLife: 700,
+                    color: color,
+                    size: Math.random() * 3 + 1
+                });
+            }
+        }
+
+        window.addEventListener('keydown', (e) => {
+            if (gameOver) {
+                if (e.code === 'Space') restart();
+                return;
+            }
+
+            if (e.code === 'Space') {
+                e.preventDefault();
+                if (activeTarget) {
+                    let firstChar = activeTarget.word[0].toLowerCase();
+                    let candidates = enemies.filter(en => en.word[0].toLowerCase() === firstChar);
+                    if (candidates.length > 1) {
+                        candidates.sort((a, b) => {
+                            let distA = Math.hypot(a.x - w / 2, a.y - h / 2);
+                            let distB = Math.hypot(b.x - w / 2, b.y - h / 2);
+                            return distA - distB;
+                        });
+                        let currentIndex = candidates.indexOf(activeTarget);
+                        let nextIndex = (currentIndex + 1) % candidates.length;
+
+                        activeTarget.typed = '';
+                        activeTarget = candidates[nextIndex];
+                        activeTarget.typed = activeTarget.word[0];
+                        combo = 0;
+                        multiplier = 1;
+                        updateHUD();
+                    }
+                }
+                return;
+            }
+            if (e.key.length !== 1 || e.ctrlKey || e.metaKey || e.altKey) return;
+
+            let char = e.key.toLowerCase();
+
+            if (activeTarget) {
+                let expectedChar = activeTarget.word[activeTarget.typed.length].toLowerCase();
+                if (char === expectedChar) {
+                    combo++;
+                    multiplier = 1 + Math.floor(combo / 10);
+                    activeTarget.typed += activeTarget.word[activeTarget.typed.length];
+                    fireLaser(activeTarget.x, activeTarget.y);
+                    if (activeTarget.typed.length === activeTarget.word.length) {
+                        score += 1 * multiplier;
+                        wordsTypedCount++;
+                        createParticles(activeTarget.x, activeTarget.y, '#22d3ee');
+                        let idx = enemies.indexOf(activeTarget);
+                        if (idx > -1) enemies.splice(idx, 1);
+                        activeTarget = null;
+                        updateHUD();
+                    } else {
+                        updateHUD();
+                    }
+                } else {
+                    combo = 0;
+                    multiplier = 1;
+                    updateHUD();
+                }
+            } else {
+                let candidates = enemies.filter(en => en.word[0].toLowerCase() === char);
+                if (candidates.length > 0) {
+                    candidates.sort((a, b) => {
+                        let distA = Math.hypot(a.x - w / 2, a.y - h / 2);
+                        let distB = Math.hypot(b.x - w / 2, b.y - h / 2);
+                        return distA - distB;
+                    });
+                    combo++;
+                    multiplier = 1 + Math.floor(combo / 10);
+                    activeTarget = candidates[0];
+                    activeTarget.typed = activeTarget.word[0];
+                    fireLaser(activeTarget.x, activeTarget.y);
+
+                    if (activeTarget.typed.length === activeTarget.word.length) {
+                        score += 1 * multiplier;
+                        wordsTypedCount++;
+                        createParticles(activeTarget.x, activeTarget.y, '#22d3ee');
+                        let idx = enemies.indexOf(activeTarget);
+                        if (idx > -1) enemies.splice(idx, 1);
+                        activeTarget = null;
+                        updateHUD();
+                    } else {
+                        updateHUD();
+                    }
+                } else {
+                    combo = 0;
+                    multiplier = 1;
+                    updateHUD();
+                }
+            }
+        });
+
+        let frameCount = 0;
+
+        function update(dt) {
+            if (!gameOver) {
+                elapsedTime += dt;
+                spawnTimer += dt;
+
+                let diffParams = getDifficultyParams(wordsTypedCount);
+                let currentSpawnInterval = diffParams.spawnInterval;
+                if (spawnTimer > currentSpawnInterval) {
+                    spawnTimer = 0;
+                    spawnEnemy();
+                }
+
+                if (frameCount % 30 === 0) {
+                    updateHUD();
+                }
+                frameCount++;
+            }
+
+            let timeScale = dt * (60 / 1000);
+            if (timeScale > 5) timeScale = 5;
+
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                let e = enemies[i];
+                e.x += e.vx * timeScale;
+                e.y += e.vy * timeScale;
+
+                let dist = Math.hypot(e.x - w / 2, e.y - h / 2);
+                if (dist < 30) {
+                    hp -= 10;
+                    shakeTime = 300;
+                    if (activeTarget === e) activeTarget = null;
+                    combo = 0;
+                    multiplier = 1;
+                    createParticles(e.x, e.y, '#f87171');
+                    enemies.splice(i, 1);
+                    if (hp <= 0) {
+                        hp = 0;
+                        gameOver = true;
+                    }
+                    updateHUD();
+                }
+            }
+
+            for (let i = particles.length - 1; i >= 0; i--) {
+                let p = particles[i];
+                p.x += p.vx * timeScale;
+                p.y += p.vy * timeScale;
+                p.life -= dt;
+                if (p.life <= 0) particles.splice(i, 1);
+            }
+
+            for (let i = lasers.length - 1; i >= 0; i--) {
+                let l = lasers[i];
+                l.life -= dt;
+                if (l.life <= 0) lasers.splice(i, 1);
+            }
+
+            if (shakeTime > 0) shakeTime -= dt;
+        }
+
+        function draw() {
+            ctx.fillStyle = '#050508';
+            ctx.fillRect(0, 0, w, h);
+
+            ctx.strokeStyle = 'rgba(34, 211, 238, 0.03)';
+            ctx.lineWidth = 1;
+            for (let x = (w / 2) % 64; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+            for (let y = (h / 2) % 64; y < h; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+            ctx.save();
+            if (shakeTime > 0) {
+                let dx = (Math.random() - 0.5) * 10;
+                let dy = (Math.random() - 0.5) * 10;
+                ctx.translate(dx, dy);
+            }
+
+            // Central Tower Immersive UI Style
+            ctx.save();
+            ctx.translate(w / 2, h / 2);
+            ctx.rotate(performance.now() / 1000);
+            ctx.strokeStyle = '#22d3ee';
+            ctx.shadowBlur = 20;
+            ctx.shadowColor = '#22d3ee';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i < 6; i++) {
+                const a = (i * Math.PI * 2) / 6;
+                ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30);
+            }
+            ctx.closePath();
+            ctx.stroke();
+            ctx.restore();
+
+            lasers.forEach(l => {
+                ctx.strokeStyle = `rgba(34, 211, 238, ${Math.max(0, l.life / l.maxLife)})`;
+                ctx.lineWidth = 2;
+                ctx.shadowColor = '#22d3ee';
+                ctx.shadowBlur = 10;
+                ctx.beginPath();
+                ctx.moveTo(l.startX, l.startY);
+                ctx.lineTo(l.endX, l.endY);
+                ctx.stroke();
+            });
+            ctx.shadowBlur = 0;
+
+            particles.forEach(p => {
+                ctx.fillStyle = p.color;
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 10;
+                ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+            ctx.globalAlpha = 1;
+            ctx.shadowBlur = 0;
+
+            enemies.forEach(e => {
+                ctx.shadowBlur = (e === activeTarget) ? 10 : 0;
+                ctx.shadowColor = (e === activeTarget) ? '#22d3ee' : '#ffffff22';
+
+                // Enemy Core
+                ctx.fillStyle = (e === activeTarget) ? '#22d3ee' : '#ffffff44';
+                ctx.beginPath();
+                ctx.arc(e.x, e.y, 6, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.shadowBlur = 0;
+
+                ctx.font = 'bold 16px monospace';
+                ctx.textAlign = 'center';
+                let totalWidth = ctx.measureText(e.word).width;
+
+                // Background for text
+                ctx.fillStyle = 'rgba(0,0,0,0.6)';
+                ctx.fillRect(e.x - (totalWidth / 2) - 8, e.y - 32, totalWidth + 16, 24);
+                if (e === activeTarget) {
+                    ctx.strokeStyle = '#22d3ee';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(e.x - (totalWidth / 2) - 8, e.y - 32, totalWidth + 16, 24);
+                }
+
+                ctx.textBaseline = 'middle';
+
+                // Draw word text
+                let typedWidth = ctx.measureText(e.typed).width;
+                ctx.fillStyle = '#666';
+                ctx.fillText(e.word, e.x, e.y - 19);
+
+                ctx.fillStyle = '#fff';
+                // Adjust for center alignment
+                let startX = e.x - totalWidth / 2;
+                ctx.textAlign = 'left';
+                ctx.fillText(e.typed, startX, e.y - 19);
+            });
+
+            ctx.restore();
+        }
+
+        function gameLoop(now) {
+            let dt = now - lastTime;
+            lastTime = now;
+
+            if (dt > 100) dt = 100;
+
+            update(dt);
+            draw();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        updateHUD();
+        requestAnimationFrame(gameLoop);
+    </script>
+</body>
+
+</html>
