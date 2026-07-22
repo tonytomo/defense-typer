@@ -102,7 +102,8 @@
             </div>
             <div
                 class="text-xl font-bold text-[#41EAD4] text-stroke drop-shadow-[2px_2px_0_rgba(0,0,0,1)] -translate-y-2">
-                <span id="comboVal">0</span> Hits</div>
+                <span id="comboVal">0</span> Hits
+            </div>
         </div>
 
         <!-- Game Over Screen -->
@@ -209,6 +210,50 @@
         let lasers = [];
         let activeTarget = null;
 
+        let lastPowerupScore = 0;
+        let freezeTimer = 0;
+        let slowTimer = 0;
+        let goldRushTimer = 0;
+        let powerups = [];
+
+        const POWERUP_TYPES = [
+            { word: 'freeze', color: '#41EAD4', effect: () => { freezeTimer = 3000; createParticles(w / 2, h / 2, 'freeze'); } },
+            { word: 'heal', color: '#4ADE80', effect: () => { hp = Math.min(100, hp + 50); createParticles(w / 2, h / 2, 'heal'); updateHUD(); } },
+            { word: 'slow', color: '#4E78F5', effect: () => { slowTimer = 5000; createParticles(w / 2, h / 2, 'slow'); } },
+            {
+                word: 'nuke', color: '#E55B66', effect: () => {
+                    let addedScore = 0;
+                    enemies.forEach(e => {
+                        createParticles(e.x, e.y, 'enemy');
+                        addedScore += 10 * (goldRushTimer > 0 ? 25 : multiplier);
+                        wordsTypedCount++;
+                    });
+                    score += addedScore;
+                    enemies = [];
+                    updateHUD();
+                }
+            },
+            { word: 'gold', color: '#F4C244', effect: () => { goldRushTimer = 10000; multiplier = 25; updateHUD(); createParticles(w / 2, h / 2, 'gold'); } }
+        ];
+
+        function spawnPowerup() {
+            let type = POWERUP_TYPES[Math.floor(Math.random() * POWERUP_TYPES.length)];
+            let angle = Math.random() * Math.PI * 2;
+            let radius = 150 + Math.random() * 100;
+            let x = w / 2 + Math.cos(angle) * radius;
+            let y = h / 2 + Math.sin(angle) * radius;
+
+            powerups.push({
+                x, y,
+                word: type.word,
+                typed: '',
+                color: type.color,
+                effect: type.effect,
+                isPowerup: true,
+                offsetStart: Math.random() * Math.PI * 2
+            });
+        }
+
         function restart() {
             hp = 100;
             score = 0;
@@ -223,6 +268,11 @@
             particles = [];
             lasers = [];
             activeTarget = null;
+            lastPowerupScore = 0;
+            freezeTimer = 0;
+            slowTimer = 0;
+            goldRushTimer = 0;
+            powerups = [];
             lastTime = performance.now();
             gameOverUI.classList.add('hidden');
             newRecordText.classList.add('hidden');
@@ -244,7 +294,14 @@
             waveVal.textContent = Math.floor(wordsTypedCount / 15) + 1;
 
             if (comboVal) comboVal.textContent = combo;
-            if (multiplierVal) multiplierVal.textContent = multiplier;
+            if (multiplierVal) {
+                multiplierVal.textContent = goldRushTimer > 0 ? 25 : multiplier;
+                if (goldRushTimer > 0) {
+                    multiplierVal.classList.add('animate-pulse');
+                } else {
+                    multiplierVal.classList.remove('animate-pulse');
+                }
+            }
 
             let diffParams = getDifficultyParams(wordsTypedCount);
             const vignette = document.getElementById('vignette');
@@ -367,7 +424,14 @@
             for (let i = 0; i < 15; i++) {
                 let angle = Math.random() * Math.PI * 2;
                 let speed = Math.random() * 6 + 2;
-                let colors = type === 'enemy' ? ['#E55B66', '#F4C244', '#41EAD4', '#CF6BFA'] : ['#E55B66', '#FFFFFF'];
+                let colors = ['#FFF'];
+                if (type === 'enemy') colors = ['#E55B66', '#F4C244', '#41EAD4', '#CF6BFA'];
+                else if (type === 'tower') colors = ['#E55B66', '#FFFFFF'];
+                else if (type === 'freeze') colors = ['#41EAD4', '#FFFFFF'];
+                else if (type === 'heal') colors = ['#4ADE80', '#FFFFFF'];
+                else if (type === 'slow') colors = ['#4E78F5', '#FFFFFF'];
+                else if (type === 'gold') colors = ['#F4C244', '#FFFFFF'];
+
                 let color = colors[Math.floor(Math.random() * colors.length)];
                 particles.push({
                     x: px, y: py,
@@ -394,7 +458,8 @@
                 e.preventDefault();
                 if (activeTarget) {
                     let firstChar = activeTarget.word[0].toLowerCase();
-                    let candidates = enemies.filter(en => en.word[0].toLowerCase() === firstChar);
+                    let allTargets = enemies.concat(powerups);
+                    let candidates = allTargets.filter(en => en.word[0].toLowerCase() === firstChar);
                     if (candidates.length > 1) {
                         candidates.sort((a, b) => {
                             let distA = Math.hypot(a.x - w / 2, a.y - h / 2);
@@ -408,7 +473,7 @@
                         activeTarget = candidates[nextIndex];
                         activeTarget.typed = activeTarget.word[0];
                         combo = 0;
-                        multiplier = 1;
+                        multiplier = goldRushTimer > 0 ? 25 : 1;
                         updateHUD();
                         animateCombo();
                     }
@@ -423,27 +488,41 @@
                 let expectedChar = activeTarget.word[activeTarget.typed.length].toLowerCase();
                 if (char === expectedChar) {
                     combo++;
-                    multiplier = 1 + Math.floor(combo / 10);
+                    multiplier = goldRushTimer > 0 ? 25 : 1 + Math.floor(combo / 10);
                     activeTarget.typed += activeTarget.word[activeTarget.typed.length];
                     fireLaser(activeTarget.x, activeTarget.y);
                     if (activeTarget.typed.length === activeTarget.word.length) {
-                        score += 10 * multiplier;
-                        wordsTypedCount++;
-                        createParticles(activeTarget.x, activeTarget.y, 'enemy');
-                        let idx = enemies.indexOf(activeTarget);
-                        if (idx > -1) enemies.splice(idx, 1);
+                        if (activeTarget.isPowerup) {
+                            activeTarget.effect();
+                            let idx = powerups.indexOf(activeTarget);
+                            if (idx > -1) powerups.splice(idx, 1);
+                        } else {
+                            score += 10 * multiplier;
+                            wordsTypedCount++;
+                            createParticles(activeTarget.x, activeTarget.y, 'enemy');
+                            let idx = enemies.indexOf(activeTarget);
+                            if (idx > -1) enemies.splice(idx, 1);
+                        }
+
+                        if (score >= lastPowerupScore + 500) {
+                            let times = Math.floor((score - lastPowerupScore) / 500);
+                            for (let i = 0; i < times; i++) spawnPowerup();
+                            lastPowerupScore += times * 500;
+                        }
+
                         activeTarget = null;
                     }
                     updateHUD();
                     animateCombo();
                 } else {
                     combo = 0;
-                    multiplier = 1;
+                    multiplier = goldRushTimer > 0 ? 25 : 1;
                     updateHUD();
                     animateCombo();
                 }
             } else {
-                let candidates = enemies.filter(en => en.word[0].toLowerCase() === char);
+                let allTargets = enemies.concat(powerups);
+                let candidates = allTargets.filter(en => en.word[0].toLowerCase() === char);
                 if (candidates.length > 0) {
                     candidates.sort((a, b) => {
                         let distA = Math.hypot(a.x - w / 2, a.y - h / 2);
@@ -451,24 +530,37 @@
                         return distA - distB;
                     });
                     combo++;
-                    multiplier = 1 + Math.floor(combo / 10);
+                    multiplier = goldRushTimer > 0 ? 25 : 1 + Math.floor(combo / 10);
                     activeTarget = candidates[0];
                     activeTarget.typed = activeTarget.word[0];
                     fireLaser(activeTarget.x, activeTarget.y);
 
                     if (activeTarget.typed.length === activeTarget.word.length) {
-                        score += 10 * multiplier;
-                        wordsTypedCount++;
-                        createParticles(activeTarget.x, activeTarget.y, 'enemy');
-                        let idx = enemies.indexOf(activeTarget);
-                        if (idx > -1) enemies.splice(idx, 1);
+                        if (activeTarget.isPowerup) {
+                            activeTarget.effect();
+                            let idx = powerups.indexOf(activeTarget);
+                            if (idx > -1) powerups.splice(idx, 1);
+                        } else {
+                            score += 10 * multiplier;
+                            wordsTypedCount++;
+                            createParticles(activeTarget.x, activeTarget.y, 'enemy');
+                            let idx = enemies.indexOf(activeTarget);
+                            if (idx > -1) enemies.splice(idx, 1);
+                        }
+
+                        if (score >= lastPowerupScore + 500) {
+                            let times = Math.floor((score - lastPowerupScore) / 500);
+                            for (let i = 0; i < times; i++) spawnPowerup();
+                            lastPowerupScore += times * 500;
+                        }
+
                         activeTarget = null;
                     }
                     updateHUD();
                     animateCombo();
                 } else {
                     combo = 0;
-                    multiplier = 1;
+                    multiplier = goldRushTimer > 0 ? 25 : 1;
                     updateHUD();
                     animateCombo();
                 }
@@ -495,13 +587,27 @@
                 frameCount++;
             }
 
+            if (freezeTimer > 0) freezeTimer -= dt;
+            if (slowTimer > 0) slowTimer -= dt;
+            if (goldRushTimer > 0) {
+                goldRushTimer -= dt;
+                if (goldRushTimer <= 0) {
+                    multiplier = 1 + Math.floor(combo / 10);
+                    updateHUD();
+                }
+            }
+
             let timeScale = dt * (60 / 1000);
             if (timeScale > 5) timeScale = 5;
 
+            let enemyTimeScale = timeScale;
+            if (freezeTimer > 0) enemyTimeScale = 0;
+            else if (slowTimer > 0) enemyTimeScale *= 0.5;
+
             for (let i = enemies.length - 1; i >= 0; i--) {
                 let e = enemies[i];
-                e.x += e.vx * timeScale;
-                e.y += e.vy * timeScale;
+                e.x += e.vx * enemyTimeScale;
+                e.y += e.vy * enemyTimeScale;
 
                 let dist = Math.hypot(e.x - w / 2, e.y - h / 2);
                 if (dist < 15) {
@@ -678,6 +784,75 @@
 
                 ctx.fillStyle = '#000';
                 ctx.fillText(e.word.substring(e.typed.length), startX + typedWidth, labelY);
+            });
+
+            // Powerups
+            powerups.forEach(p => {
+                let isActive = (p === activeTarget);
+
+                let scaleY = 1 + Math.sin(performance.now() / 150 + p.offsetStart) * 0.15;
+
+                ctx.shadowColor = p.color;
+                ctx.shadowBlur = 15;
+                ctx.fillStyle = isActive ? '#FFF' : p.color;
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 4;
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.scale(1, scaleY);
+                ctx.rotate(performance.now() / 1000 + p.offsetStart);
+                ctx.beginPath();
+                ctx.rect(-10, -10, 20, 20);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                ctx.shadowBlur = 0;
+
+                ctx.font = 'bold 16px "Fredoka", sans-serif';
+                ctx.textAlign = 'center';
+                let totalWidth = ctx.measureText(p.word.toUpperCase()).width;
+
+                let labelY = p.y - 30 * scaleY;
+
+                ctx.fillStyle = '#FFF';
+                ctx.strokeStyle = p.color;
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(p.x - (totalWidth / 2) - 10, labelY - 12, totalWidth + 20, 24, 12);
+                } else {
+                    ctx.rect(p.x - (totalWidth / 2) - 10, labelY - 12, totalWidth + 20, 24);
+                }
+                ctx.fill();
+                ctx.stroke();
+
+                if (isActive) {
+                    ctx.strokeStyle = '#FFF';
+                    ctx.shadowColor = '#FFF';
+                    ctx.shadowBlur = 10;
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    if (ctx.roundRect) {
+                        ctx.roundRect(p.x - (totalWidth / 2) - 14, labelY - 16, totalWidth + 28, 32, 16);
+                    } else {
+                        ctx.rect(p.x - (totalWidth / 2) - 14, labelY - 16, totalWidth + 28, 32);
+                    }
+                    ctx.stroke();
+                    ctx.shadowBlur = 0;
+                }
+
+                ctx.textBaseline = 'middle';
+                let typedWidth = ctx.measureText(p.typed.toUpperCase()).width;
+                let startX = p.x - totalWidth / 2;
+                ctx.textAlign = 'left';
+
+                ctx.fillStyle = p.color;
+                ctx.fillText(p.typed.toUpperCase(), startX, labelY);
+
+                ctx.fillStyle = '#000';
+                ctx.fillText(p.word.toUpperCase().substring(p.typed.length), startX + typedWidth, labelY);
             });
 
             ctx.restore();
