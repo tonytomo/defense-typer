@@ -106,8 +106,7 @@
             </div>
             <div
                 class="text-xl font-bold text-[#41EAD4] text-stroke drop-shadow-[2px_2px_0_rgba(0,0,0,1)] -translate-y-2">
-                <span id="comboVal">0</span> Hits
-            </div>
+                <span id="comboVal">0</span> Hits</div>
         </div>
 
         <!-- Bottom Right: Active Power-ups -->
@@ -174,6 +173,104 @@
         const EASY_WORDS = ['the', 'and', 'for', 'are', 'but', 'not', 'you', 'all', 'any', 'can', 'her', 'was', 'one', 'our', 'out', 'day', 'get', 'has', 'him', 'his', 'how', 'man', 'new', 'now', 'old', 'see', 'two', 'way', 'who', 'boy', 'did', 'its', 'let', 'put', 'say', 'she', 'too', 'use', 'cat', 'dog', 'run', 'sun'];
         const MEDIUM_WORDS = ['about', 'their', 'which', 'would', 'these', 'other', 'words', 'could', 'write', 'first', 'water', 'after', 'where', 'right', 'think', 'three', 'years', 'place', 'sound', 'great', 'again', 'still', 'every', 'small', 'found', 'those', 'never', 'under', 'might', 'while', 'house', 'world', 'below', 'asked', 'going', 'large', 'until', 'along', 'shall', 'being', 'often', 'earth'];
         const HARD_WORDS = ['different', 'important', 'something', 'sometimes', 'necessary', 'beautiful', 'excellent', 'fantastic', 'wonderful', 'knowledge', 'character', 'community', 'education', 'equipment', 'experience', 'government', 'information', 'management', 'organization', 'population', 'technology', 'university', 'understand', 'everything', 'themselves', 'particular', 'individual', 'development', 'department', 'difference', 'difficulty', 'impossible', 'successful', 'television', 'connection', 'dictionary'];
+
+        // Audio Context Setup
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playLaser() {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'sawtooth';
+            const freq = 600 + Math.random() * 400;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(100, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.1);
+        }
+
+        function playError() {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(300, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(200, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.2);
+        }
+
+        function playKill() {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'square';
+            osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+            osc.frequency.exponentialRampToValueAtTime(10, audioCtx.currentTime + 0.2);
+            gain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            const bufferSize = audioCtx.sampleRate * 0.2;
+            const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < bufferSize; i++) {
+                data[i] = Math.random() * 2 - 1;
+            }
+            const noise = audioCtx.createBufferSource();
+            noise.buffer = buffer;
+            const noiseGain = audioCtx.createGain();
+            noiseGain.gain.setValueAtTime(0.15, audioCtx.currentTime);
+            noiseGain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+            noise.connect(noiseGain);
+            noiseGain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.2);
+            noise.start();
+        }
+
+        function playPowerup() {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(880, audioCtx.currentTime);
+            osc.frequency.setValueAtTime(1108.73, audioCtx.currentTime + 0.1);
+            gain.gain.setValueAtTime(0.2, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.5);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.5);
+        }
+
+        function playCombo(comboVal) {
+            if (!audioCtx) return;
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.type = 'triangle';
+            const freq = 220 * Math.pow(1.05946, Math.min(comboVal, 36));
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.1, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.3);
+            osc.start();
+            osc.stop(audioCtx.currentTime + 0.3);
+        }
 
         function generateChecksum(scoreStr) {
             let hash = 0;
@@ -522,15 +619,19 @@
                 let expectedChar = activeTarget.word[activeTarget.typed.length].toLowerCase();
                 if (char === expectedChar) {
                     combo++;
+                    playLaser();
+                    playCombo(combo);
                     multiplier = goldRushTimer > 0 ? 25 : 1 + Math.floor(combo / 10);
                     activeTarget.typed += activeTarget.word[activeTarget.typed.length];
                     fireLaser(activeTarget.x, activeTarget.y);
                     if (activeTarget.typed.length === activeTarget.word.length) {
                         if (activeTarget.isPowerup) {
+                            playPowerup();
                             activeTarget.effect();
                             let idx = powerups.indexOf(activeTarget);
                             if (idx > -1) powerups.splice(idx, 1);
                         } else {
+                            playKill();
                             score += 10 * multiplier;
                             wordsTypedCount++;
                             createParticles(activeTarget.x, activeTarget.y, 'enemy');
@@ -549,6 +650,7 @@
                     updateHUD();
                     animateCombo();
                 } else {
+                    playError();
                     combo = 0;
                     multiplier = goldRushTimer > 0 ? 25 : 1;
                     updateHUD();
@@ -564,6 +666,8 @@
                         return distA - distB;
                     });
                     combo++;
+                    playLaser();
+                    playCombo(combo);
                     multiplier = goldRushTimer > 0 ? 25 : 1 + Math.floor(combo / 10);
                     activeTarget = candidates[0];
                     activeTarget.typed = activeTarget.word[0];
@@ -571,10 +675,12 @@
 
                     if (activeTarget.typed.length === activeTarget.word.length) {
                         if (activeTarget.isPowerup) {
+                            playPowerup();
                             activeTarget.effect();
                             let idx = powerups.indexOf(activeTarget);
                             if (idx > -1) powerups.splice(idx, 1);
                         } else {
+                            playKill();
                             score += 10 * multiplier;
                             wordsTypedCount++;
                             createParticles(activeTarget.x, activeTarget.y, 'enemy');
@@ -593,6 +699,7 @@
                     updateHUD();
                     animateCombo();
                 } else {
+                    playError();
                     combo = 0;
                     multiplier = goldRushTimer > 0 ? 25 : 1;
                     updateHUD();
