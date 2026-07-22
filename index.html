@@ -6,6 +6,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Typing Tower Defense</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600;700&display=swap" rel="stylesheet">
     <style>
         body,
         html {
@@ -14,7 +17,8 @@
             width: 100%;
             height: 100%;
             overflow: hidden;
-            background-color: #050508;
+            background-color: #2B2D42;
+            font-family: 'Fredoka', sans-serif;
         }
 
         canvas {
@@ -24,66 +28,101 @@
             left: 50%;
             transform: translate(-50%, -50%);
         }
+
+        .text-stroke {
+            -webkit-text-stroke: 2px black;
+        }
+
+        .text-stroke-thick {
+            -webkit-text-stroke: 4px black;
+        }
     </style>
 </head>
 
 <body>
-    <div class="w-full h-full text-white font-sans overflow-hidden relative select-none">
+    <div class="w-full h-full font-sans overflow-hidden relative select-none bg-[#2B2D42]">
         <canvas id="gameCanvas" class="block"></canvas>
 
-        <div id="hud" class="absolute top-0 left-0 w-full p-6 flex justify-between items-start pointer-events-none">
-            <div class="space-y-1">
-                <div class="text-[10px] uppercase tracking-[0.2em] text-cyan-400 font-bold">Defensive Integrity</div>
+        <div id="vignette"
+            class="absolute inset-0 pointer-events-none transition-all duration-500 shadow-[inset_0_0_100px_rgba(0,0,0,0.5)] z-0">
+        </div>
+
+        <div id="hud"
+            class="absolute top-0 left-0 w-full p-6 flex justify-between items-start pointer-events-none z-10">
+
+            <!-- Top Left: HP -->
+            <div class="space-y-2">
                 <div
-                    class="w-64 h-3 bg-gray-900 border border-white/10 rounded-full overflow-hidden shadow-[0_0_15px_rgba(34,211,238,0.2)]">
-                    <div id="hpBar"
-                        class="h-full bg-gradient-to-r from-cyan-500 to-blue-600 transition-all duration-300"
-                        style="width: 100%"></div>
-                </div>
-                <div class="flex justify-between text-[11px] font-mono text-cyan-200/60">
-                    <span>SECTOR_01</span>
-                    <span id="hpText">100/100</span>
+                    class="text-sm font-bold text-white drop-shadow-[0_2px_2px_rgba(0,0,0,1)] uppercase tracking-wider">
+                    Fortress Health</div>
+                <div
+                    class="w-64 h-8 bg-[#1F1B2E] border-4 border-black rounded-full overflow-hidden relative shadow-[4px_4px_0_rgba(0,0,0,1)]">
+                    <div id="hpBar" class="h-full bg-[#E55B66] transition-all duration-300" style="width: 100%"></div>
+                    <div class="absolute inset-0 flex items-center justify-center text-sm font-bold text-white drop-shadow-[0_2px_2px_rgba(0,0,0,1)]"
+                        id="hpText">100/100</div>
                 </div>
             </div>
-            <div class="text-right space-y-4">
-                <div class="bg-white/5 border border-white/10 backdrop-blur-md px-6 py-4 rounded-xl shadow-2xl">
-                    <div class="flex justify-between items-end mb-1 gap-4">
-                        <div class="text-[10px] uppercase tracking-[0.2em] text-magenta-400 font-bold">Data Stream
-                            Scored</div>
-                        <div class="text-[10px] uppercase tracking-[0.2em] text-cyan-400 font-bold">Peak: <span
-                                id="highScoreLabel">000000</span></div>
+
+            <!-- Spacer for center -->
+            <div></div>
+
+            <!-- Top Right: Score, Wave & WPM -->
+            <div class="flex flex-col items-end gap-4">
+                <div
+                    class="bg-[#4E78F5] border-4 border-black rounded-2xl px-6 py-3 shadow-[4px_4px_0_rgba(0,0,0,1)] text-white w-64 text-right">
+                    <div class="flex justify-between items-end mb-1 gap-6">
+                        <div class="text-xs font-bold uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,1)]">Score</div>
+                        <div class="text-xs font-bold uppercase drop-shadow-[0_2px_2px_rgba(0,0,0,1)] text-[#F4C244]">
+                            Peak: <span id="highScoreLabel">0</span></div>
                     </div>
-                    <div id="scoreLabel" class="text-4xl font-mono font-black tracking-tighter text-white">000000</div>
+                    <div id="scoreLabel" class="text-4xl font-black drop-shadow-[0_3px_0_rgba(0,0,0,1)]">000000</div>
                 </div>
-                <div class="flex flex-col items-end gap-1 opacity-80">
-                    <div class="text-[11px] font-mono"><span class="text-cyan-400">WPM:</span> <span
-                            id="wpmVal">0</span></div>
-                    <div class="text-[11px] font-mono"><span class="text-yellow-400">WAVE:</span> <span
-                            id="waveVal">1</span></div>
-                    <div class="text-[11px] font-mono"><span class="text-green-400">COMBO:</span> <span
-                            id="comboVal">0</span> <span class="text-white/50">(x<span
-                                id="multiplierVal">1</span>)</span></div>
-                    <div class="text-[11px] font-mono"><span class="text-red-400">DANGER:</span> <span id="dangerVal"
-                            class="text-green-400">LOW</span></div>
+                <div class="flex gap-4">
+                    <div
+                        class="bg-[#F4C244] border-4 border-black rounded-2xl px-4 py-2 shadow-[4px_4px_0_rgba(0,0,0,1)] flex flex-col items-center">
+                        <div class="text-[10px] font-bold text-black uppercase tracking-widest">Wave</div>
+                        <div id="waveVal" class="text-xl font-black text-black">1</div>
+                    </div>
+                    <div
+                        class="bg-[#41EAD4] border-4 border-black rounded-2xl px-4 py-2 shadow-[4px_4px_0_rgba(0,0,0,1)] flex flex-col items-center">
+                        <div class="text-[10px] font-bold text-black uppercase tracking-widest">WPM</div>
+                        <div id="wpmVal" class="text-xl font-black text-black">0</div>
+                    </div>
                 </div>
             </div>
         </div>
 
-        <div id="gameOver"
-            class="absolute inset-0 bg-[#050508]/90 backdrop-blur-xl flex flex-col items-center justify-center text-center hidden z-50">
-            <div class="mb-8">
-                <h1 class="text-7xl font-black italic tracking-tighter text-white mb-2">TERMINATED</h1>
-                <div class="h-1 w-32 bg-cyan-500 mx-auto"></div>
+        <!-- Bottom Corner: Combo -->
+        <div class="absolute bottom-12 left-12 pointer-events-none origin-bottom-left transition-transform duration-150 z-10 flex flex-col items-center"
+            id="comboContainer" style="transform: scale(0.5) rotate(0deg); opacity: 0;">
+            <div class="text-3xl font-black text-white text-stroke italic translate-y-4 z-20">COMBO!</div>
+            <div
+                class="text-8xl font-black text-[#F4C244] text-stroke-thick italic relative z-10 drop-shadow-[6px_6px_0_rgba(0,0,0,1)]">
+                x<span id="multiplierVal">1</span>
             </div>
-            <div class="space-y-2 mb-10">
-                <p class="text-cyan-400 font-mono">FINAL SCORE: <span id="finalScore">0</span></p>
-                <p id="newRecordText" class="text-magenta-400 font-mono font-bold hidden animate-pulse">NEW RECORD
-                    ESTABLISHED!</p>
-                <p class="text-white/40 text-sm">The system has been compromised.</p>
+            <div
+                class="text-xl font-bold text-[#41EAD4] text-stroke drop-shadow-[2px_2px_0_rgba(0,0,0,1)] -translate-y-2">
+                <span id="comboVal">0</span> Hits</div>
+        </div>
+
+        <!-- Game Over Screen -->
+        <div id="gameOver"
+            class="absolute inset-0 bg-[#2B2D42]/90 backdrop-blur-md flex flex-col items-center justify-center text-center hidden z-50">
+            <div class="mb-8">
+                <h1
+                    class="text-8xl font-black italic tracking-tighter text-[#E55B66] mb-2 text-stroke-thick drop-shadow-[8px_8px_0_rgba(0,0,0,1)]">
+                    GAME OVER</h1>
+            </div>
+            <div
+                class="space-y-4 mb-10 bg-white border-4 border-black rounded-3xl p-8 shadow-[8px_8px_0_rgba(0,0,0,1)] max-w-md w-full">
+                <p class="text-black font-bold text-2xl uppercase">Final Score</p>
+                <p id="finalScore" class="text-5xl font-black text-[#4E78F5]">0</p>
+                <p id="newRecordText" class="text-[#CF6BFA] font-black text-xl hidden animate-pulse mt-4">NEW RECORD!
+                </p>
             </div>
             <button id="restartBtn"
-                class="bg-white text-black px-8 py-3 rounded-full font-bold uppercase tracking-widest hover:bg-cyan-400 transition-colors shadow-lg shadow-white/10 pointer-events-auto cursor-pointer">Restart
-                Uplink</button>
+                class="bg-[#F4C244] border-4 border-black text-black px-10 py-4 rounded-full font-black text-2xl uppercase tracking-widest hover:bg-[#41EAD4] hover:-translate-y-1 transition-all shadow-[6px_6px_0_rgba(0,0,0,1)] hover:shadow-[10px_10px_0_rgba(0,0,0,1)] pointer-events-auto cursor-pointer">Play
+                Again</button>
         </div>
     </div>
 
@@ -97,7 +136,6 @@
         const waveVal = document.getElementById('waveVal');
         const comboVal = document.getElementById('comboVal');
         const multiplierVal = document.getElementById('multiplierVal');
-        const dangerVal = document.getElementById('dangerVal');
         const highScoreLabel = document.getElementById('highScoreLabel');
         const newRecordText = document.getElementById('newRecordText');
         const gameOverUI = document.getElementById('gameOver');
@@ -189,6 +227,7 @@
             gameOverUI.classList.add('hidden');
             newRecordText.classList.add('hidden');
             updateHUD();
+            animateCombo();
         }
 
         restartBtn.addEventListener('click', restart);
@@ -207,10 +246,15 @@
             if (comboVal) comboVal.textContent = combo;
             if (multiplierVal) multiplierVal.textContent = multiplier;
 
-            if (dangerVal) {
-                let diffParams = getDifficultyParams(wordsTypedCount);
-                dangerVal.textContent = diffParams.dangerLevel;
-                dangerVal.className = diffParams.dangerColor;
+            let diffParams = getDifficultyParams(wordsTypedCount);
+            const vignette = document.getElementById('vignette');
+            if (vignette) {
+                if (diffParams.dangerLevel === 'LOW') vignette.style.boxShadow = 'inset 0 0 100px rgba(0,0,0,0.5)';
+                else if (diffParams.dangerLevel === 'ELEVATED') vignette.style.boxShadow = 'inset 0 0 150px rgba(244, 194, 68, 0.4)';
+                else if (diffParams.dangerLevel === 'MEDIUM') vignette.style.boxShadow = 'inset 0 0 200px rgba(244, 194, 68, 0.6)';
+                else if (diffParams.dangerLevel === 'HIGH') vignette.style.boxShadow = 'inset 0 0 250px rgba(229, 91, 102, 0.6)';
+                else if (diffParams.dangerLevel === 'CRITICAL') vignette.style.boxShadow = 'inset 0 0 300px rgba(229, 91, 102, 0.8)';
+                else if (diffParams.dangerLevel === 'EXTREME') vignette.style.boxShadow = 'inset 0 0 350px rgba(207, 107, 250, 0.8)';
             }
 
             if (gameOver) {
@@ -225,52 +269,60 @@
             }
         }
 
+        function animateCombo() {
+            const comboContainer = document.getElementById('comboContainer');
+            if (!comboContainer) return;
+            if (combo > 0) {
+                comboContainer.style.opacity = '1';
+                comboContainer.style.transform = `scale(1.1) rotate(-10deg)`;
+                setTimeout(() => {
+                    comboContainer.style.transform = `scale(1) rotate(-5deg)`;
+                }, 100);
+            } else {
+                comboContainer.style.opacity = '0';
+                comboContainer.style.transform = `scale(0.5) rotate(0deg)`;
+            }
+        }
+
         function getDifficultyParams(count) {
             let params = {
                 spawnInterval: 2500,
-                speedBase: 0.3,
-                speedVariance: 0.2,
+                speedBase: 0.18,
+                speedVariance: 0.12,
                 probMedium: 0,
                 probHard: 0,
-                dangerLevel: 'LOW',
-                dangerColor: 'text-green-400'
+                dangerLevel: 'LOW'
             };
 
             if (count < 10) {
                 params.dangerLevel = 'LOW';
-                params.dangerColor = 'text-green-400';
             } else if (count < 30) {
                 params.spawnInterval = 2500 - ((count - 10) * 50);
                 params.dangerLevel = 'ELEVATED';
-                params.dangerColor = 'text-green-300';
             } else if (count < 60) {
                 params.spawnInterval = 1500;
-                params.speedBase = 0.3 + ((count - 30) * 0.015);
+                params.speedBase = 0.18 + ((count - 30) * 0.009);
                 params.probMedium = 0.4;
                 params.dangerLevel = 'MEDIUM';
-                params.dangerColor = 'text-yellow-400';
             } else if (count < 100) {
                 params.spawnInterval = 1500 - ((count - 60) * 15);
-                params.speedBase = 0.75;
+                params.speedBase = 0.45;
                 params.probMedium = 0.4;
                 params.probHard = 0.2;
                 params.dangerLevel = 'HIGH';
-                params.dangerColor = 'text-orange-400 font-bold';
             } else if (count < 150) {
                 params.spawnInterval = 900;
-                params.speedBase = 0.75 + ((count - 100) * 0.01);
+                params.speedBase = 0.45 + ((count - 100) * 0.006);
                 params.probMedium = 0.3;
                 params.probHard = 0.5;
                 params.dangerLevel = 'CRITICAL';
-                params.dangerColor = 'text-red-500 font-bold tracking-widest';
             } else {
                 let extra = count - 150;
                 params.spawnInterval = Math.max(500, 900 - (extra * 5));
-                params.speedBase = Math.min(2.5, 1.25 + (extra * 0.005));
+                params.speedBase = Math.min(1.5, 0.75 + (extra * 0.003));
                 params.probMedium = 0.2;
                 params.probHard = 0.8;
                 params.dangerLevel = 'EXTREME';
-                params.dangerColor = 'text-fuchsia-500 font-black tracking-widest animate-pulse';
             }
 
             return params;
@@ -290,7 +342,7 @@
                 isEasy = false;
             }
 
-            let speed = isEasy ? (diffParams.speedBase + Math.random() * diffParams.speedVariance) : (0.3 + Math.random() * 0.2);
+            let speed = isEasy ? (diffParams.speedBase + Math.random() * diffParams.speedVariance) : (0.18 + Math.random() * 0.12);
 
             let word = wordList[Math.floor(Math.random() * wordList.length)];
             let angle = Math.random() * Math.PI * 2;
@@ -304,25 +356,30 @@
             let vx = (dx / dist) * speed;
             let vy = (dy / dist) * speed;
 
-            enemies.push({ x, y, vx, vy, word, typed: '' });
+            enemies.push({ x, y, vx, vy, word, typed: '', offsetStart: Math.random() * Math.PI * 2 });
         }
 
         function fireLaser(tx, ty) {
             lasers.push({ startX: w / 2, startY: h / 2, endX: tx, endY: ty, life: 100, maxLife: 100 });
         }
 
-        function createParticles(px, py, color) {
-            for (let i = 0; i < 20; i++) {
+        function createParticles(px, py, type) {
+            for (let i = 0; i < 15; i++) {
                 let angle = Math.random() * Math.PI * 2;
-                let speed = Math.random() * 4 + 1;
+                let speed = Math.random() * 6 + 2;
+                let colors = type === 'enemy' ? ['#E55B66', '#F4C244', '#41EAD4', '#CF6BFA'] : ['#E55B66', '#FFFFFF'];
+                let color = colors[Math.floor(Math.random() * colors.length)];
                 particles.push({
                     x: px, y: py,
                     vx: Math.cos(angle) * speed,
                     vy: Math.sin(angle) * speed,
-                    life: 300 + Math.random() * 400,
-                    maxLife: 700,
+                    life: 300 + Math.random() * 300,
+                    maxLife: 600,
                     color: color,
-                    size: Math.random() * 3 + 1
+                    size: Math.random() * 5 + 2,
+                    rotation: Math.random() * Math.PI * 2,
+                    rotSpeed: (Math.random() - 0.5) * 0.2,
+                    shapeType: Math.random() > 0.5 ? 'circle' : 'rect'
                 });
             }
         }
@@ -353,6 +410,7 @@
                         combo = 0;
                         multiplier = 1;
                         updateHUD();
+                        animateCombo();
                     }
                 }
                 return;
@@ -369,20 +427,20 @@
                     activeTarget.typed += activeTarget.word[activeTarget.typed.length];
                     fireLaser(activeTarget.x, activeTarget.y);
                     if (activeTarget.typed.length === activeTarget.word.length) {
-                        score += 1 * multiplier;
+                        score += 10 * multiplier;
                         wordsTypedCount++;
-                        createParticles(activeTarget.x, activeTarget.y, '#22d3ee');
+                        createParticles(activeTarget.x, activeTarget.y, 'enemy');
                         let idx = enemies.indexOf(activeTarget);
                         if (idx > -1) enemies.splice(idx, 1);
                         activeTarget = null;
-                        updateHUD();
-                    } else {
-                        updateHUD();
                     }
+                    updateHUD();
+                    animateCombo();
                 } else {
                     combo = 0;
                     multiplier = 1;
                     updateHUD();
+                    animateCombo();
                 }
             } else {
                 let candidates = enemies.filter(en => en.word[0].toLowerCase() === char);
@@ -399,20 +457,20 @@
                     fireLaser(activeTarget.x, activeTarget.y);
 
                     if (activeTarget.typed.length === activeTarget.word.length) {
-                        score += 1 * multiplier;
+                        score += 10 * multiplier;
                         wordsTypedCount++;
-                        createParticles(activeTarget.x, activeTarget.y, '#22d3ee');
+                        createParticles(activeTarget.x, activeTarget.y, 'enemy');
                         let idx = enemies.indexOf(activeTarget);
                         if (idx > -1) enemies.splice(idx, 1);
                         activeTarget = null;
-                        updateHUD();
-                    } else {
-                        updateHUD();
                     }
+                    updateHUD();
+                    animateCombo();
                 } else {
                     combo = 0;
                     multiplier = 1;
                     updateHUD();
+                    animateCombo();
                 }
             }
         });
@@ -446,19 +504,20 @@
                 e.y += e.vy * timeScale;
 
                 let dist = Math.hypot(e.x - w / 2, e.y - h / 2);
-                if (dist < 30) {
+                if (dist < 15) {
                     hp -= 10;
                     shakeTime = 300;
                     if (activeTarget === e) activeTarget = null;
                     combo = 0;
                     multiplier = 1;
-                    createParticles(e.x, e.y, '#f87171');
+                    createParticles(e.x, e.y, 'tower');
                     enemies.splice(i, 1);
                     if (hp <= 0) {
                         hp = 0;
                         gameOver = true;
                     }
                     updateHUD();
+                    animateCombo();
                 }
             }
 
@@ -480,98 +539,145 @@
         }
 
         function draw() {
-            ctx.fillStyle = '#050508';
-            ctx.fillRect(0, 0, w, h);
+            ctx.clearRect(0, 0, w, h);
 
-            ctx.strokeStyle = 'rgba(34, 211, 238, 0.03)';
-            ctx.lineWidth = 1;
-            for (let x = (w / 2) % 64; x < w; x += 64) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
-            for (let y = (h / 2) % 64; y < h; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+            // Draw dotted grid
+            ctx.strokeStyle = 'rgba(207, 107, 250, 0.1)';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([10, 10]);
+            for (let x = (w / 2) % 80; x < w; x += 80) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+            for (let y = (h / 2) % 80; y < h; y += 80) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+            ctx.setLineDash([]);
 
             ctx.save();
             if (shakeTime > 0) {
-                let dx = (Math.random() - 0.5) * 10;
-                let dy = (Math.random() - 0.5) * 10;
+                let dx = (Math.random() - 0.5) * 15;
+                let dy = (Math.random() - 0.5) * 15;
                 ctx.translate(dx, dy);
             }
 
-            // Central Tower Immersive UI Style
+            // Cartoony Tower
             ctx.save();
             ctx.translate(w / 2, h / 2);
-            ctx.rotate(performance.now() / 1000);
-            ctx.strokeStyle = '#22d3ee';
-            ctx.shadowBlur = 20;
-            ctx.shadowColor = '#22d3ee';
-            ctx.lineWidth = 2;
+            ctx.rotate(performance.now() / 2000);
+            ctx.fillStyle = '#4E78F5'; // Blue
+            ctx.strokeStyle = '#000';
+            ctx.lineWidth = 4;
             ctx.beginPath();
-            for (let i = 0; i < 6; i++) {
-                const a = (i * Math.PI * 2) / 6;
-                ctx.lineTo(Math.cos(a) * 30, Math.sin(a) * 30);
+            for (let i = 0; i < 10; i++) {
+                const a = (i * Math.PI * 2) / 10;
+                const r = i % 2 === 0 ? 20 : 12;
+                ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
             }
             ctx.closePath();
+            ctx.fill();
+            ctx.stroke();
+
+            // Inner detail
+            ctx.fillStyle = '#41EAD4';
+            ctx.beginPath();
+            ctx.arc(0, 0, 6, 0, Math.PI * 2);
+            ctx.fill();
             ctx.stroke();
             ctx.restore();
 
+            // Lasers
             lasers.forEach(l => {
-                ctx.strokeStyle = `rgba(34, 211, 238, ${Math.max(0, l.life / l.maxLife)})`;
-                ctx.lineWidth = 2;
-                ctx.shadowColor = '#22d3ee';
-                ctx.shadowBlur = 10;
+                let prog = Math.max(0, l.life / l.maxLife);
+                ctx.strokeStyle = '#F4C244';
+                ctx.lineWidth = 6 * prog;
+                ctx.lineCap = 'round';
                 ctx.beginPath();
                 ctx.moveTo(l.startX, l.startY);
                 ctx.lineTo(l.endX, l.endY);
                 ctx.stroke();
-            });
-            ctx.shadowBlur = 0;
 
+                ctx.strokeStyle = '#FFF';
+                ctx.lineWidth = 2 * prog;
+                ctx.stroke();
+            });
+
+            // Particles
             particles.forEach(p => {
-                ctx.fillStyle = p.color;
-                ctx.shadowColor = p.color;
-                ctx.shadowBlur = 10;
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotation);
+                p.rotation += p.rotSpeed;
+
                 ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+                ctx.fillStyle = p.color;
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 2;
+
                 ctx.beginPath();
-                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                if (p.shapeType === 'circle') {
+                    ctx.arc(0, 0, p.size, 0, Math.PI * 2);
+                } else {
+                    ctx.rect(-p.size, -p.size, p.size * 2, p.size * 2);
+                }
                 ctx.fill();
+                ctx.stroke();
+                ctx.restore();
             });
             ctx.globalAlpha = 1;
-            ctx.shadowBlur = 0;
 
+            // Enemies
             enemies.forEach(e => {
-                ctx.shadowBlur = (e === activeTarget) ? 10 : 0;
-                ctx.shadowColor = (e === activeTarget) ? '#22d3ee' : '#ffffff22';
+                let isActive = (e === activeTarget);
 
-                // Enemy Core
-                ctx.fillStyle = (e === activeTarget) ? '#22d3ee' : '#ffffff44';
+                // Wobble effect
+                let scaleY = 1 + Math.sin(performance.now() / 150 + e.offsetStart) * 0.15;
+
+                ctx.fillStyle = isActive ? '#E55B66' : '#CF6BFA';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 4;
                 ctx.beginPath();
-                ctx.arc(e.x, e.y, 6, 0, Math.PI * 2);
+                ctx.ellipse(e.x, e.y, 12, 12 * scaleY, 0, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.shadowBlur = 0;
+                ctx.stroke();
 
-                ctx.font = 'bold 16px monospace';
+                // Word Label
+                ctx.font = 'bold 18px "Fredoka", sans-serif';
                 ctx.textAlign = 'center';
                 let totalWidth = ctx.measureText(e.word).width;
 
-                // Background for text
-                ctx.fillStyle = 'rgba(0,0,0,0.6)';
-                ctx.fillRect(e.x - (totalWidth / 2) - 8, e.y - 32, totalWidth + 16, 24);
-                if (e === activeTarget) {
-                    ctx.strokeStyle = '#22d3ee';
-                    ctx.lineWidth = 1;
-                    ctx.strokeRect(e.x - (totalWidth / 2) - 8, e.y - 32, totalWidth + 16, 24);
+                let labelY = e.y - 25 * scaleY;
+
+                // Background pill
+                ctx.fillStyle = '#FFF';
+                ctx.strokeStyle = '#000';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                if (ctx.roundRect) {
+                    ctx.roundRect(e.x - (totalWidth / 2) - 12, labelY - 14, totalWidth + 24, 28, 14);
+                } else {
+                    ctx.rect(e.x - (totalWidth / 2) - 12, labelY - 14, totalWidth + 24, 28);
+                }
+                ctx.fill();
+                ctx.stroke();
+
+                if (isActive) {
+                    ctx.strokeStyle = '#F4C244';
+                    ctx.lineWidth = 4;
+                    ctx.beginPath();
+                    if (ctx.roundRect) {
+                        ctx.roundRect(e.x - (totalWidth / 2) - 16, labelY - 18, totalWidth + 32, 36, 18);
+                    } else {
+                        ctx.rect(e.x - (totalWidth / 2) - 16, labelY - 18, totalWidth + 32, 36);
+                    }
+                    ctx.stroke();
                 }
 
                 ctx.textBaseline = 'middle';
-
-                // Draw word text
                 let typedWidth = ctx.measureText(e.typed).width;
-                ctx.fillStyle = '#666';
-                ctx.fillText(e.word, e.x, e.y - 19);
-
-                ctx.fillStyle = '#fff';
-                // Adjust for center alignment
                 let startX = e.x - totalWidth / 2;
                 ctx.textAlign = 'left';
-                ctx.fillText(e.typed, startX, e.y - 19);
+
+                ctx.fillStyle = '#E55B66';
+                ctx.fillText(e.typed, startX, labelY);
+
+                ctx.fillStyle = '#000';
+                ctx.fillText(e.word.substring(e.typed.length), startX + typedWidth, labelY);
             });
 
             ctx.restore();
