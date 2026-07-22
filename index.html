@@ -327,7 +327,7 @@
         let lasers = [];
         let activeTarget = null;
 
-        let lastPowerupScore = 0;
+        let nextPowerupScore = 500;
         let freezeTimer = 0;
         let slowTimer = 0;
         let goldRushTimer = 0;
@@ -387,7 +387,7 @@
             particles = [];
             lasers = [];
             activeTarget = null;
-            lastPowerupScore = 0;
+            nextPowerupScore = 500;
             freezeTimer = 0;
             slowTimer = 0;
             goldRushTimer = 0;
@@ -641,10 +641,13 @@
                             if (idx > -1) enemies.splice(idx, 1);
                         }
 
-                        if (score >= lastPowerupScore + 500) {
-                            let times = Math.floor((score - lastPowerupScore) / 500);
-                            for (let i = 0; i < times; i++) spawnPowerup();
-                            lastPowerupScore += times * 500;
+                        if (score >= nextPowerupScore) {
+                            while (score >= nextPowerupScore) {
+                                spawnPowerup();
+                                let wave = Math.floor(wordsTypedCount / 15) + 1;
+                                let delay = 500 + (wave * 150);
+                                nextPowerupScore += delay;
+                            }
                         }
 
                         activeTarget = null;
@@ -690,10 +693,13 @@
                             if (idx > -1) enemies.splice(idx, 1);
                         }
 
-                        if (score >= lastPowerupScore + 500) {
-                            let times = Math.floor((score - lastPowerupScore) / 500);
-                            for (let i = 0; i < times; i++) spawnPowerup();
-                            lastPowerupScore += times * 500;
+                        if (score >= nextPowerupScore) {
+                            while (score >= nextPowerupScore) {
+                                spawnPowerup();
+                                let wave = Math.floor(wordsTypedCount / 15) + 1;
+                                let delay = 500 + (wave * 150);
+                                nextPowerupScore += delay;
+                            }
                         }
 
                         activeTarget = null;
